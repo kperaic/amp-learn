@@ -138,6 +138,15 @@ class Storage:
             raise BackupError("Storage file size mismatch")
 
 
+def validate_data_export(data):
+    for table in ("auth.users", "auth.identities", "public.profiles", "public.modules", "public.lessons"):
+        schema, name = table.split(".")
+        # pg_dump can quote identifiers, including when --quote-all-identifiers is used.
+        identifier = rf'(?:"{schema}"|{schema})\.(?:"{name}"|{name})'
+        if not re.search(r"^COPY\s+" + identifier + r"\s*\([^\r\n]*\)\s+FROM stdin;\s*$", data, re.MULTILINE):
+            raise BackupError(f"Database export lacks required COPY data for {table}")
+
+
 def obsolete(names):
     # Never match user files, incomplete uploads, folders or backups of other apps.
     return sorted({name for name in names if ARCHIVE.fullmatch(name)}, reverse=True)[2:]
@@ -185,9 +194,7 @@ def backup():
                 raise BackupError("Empty database export")
         # Prevent accidentally accepting a public-only export without account identities.
         data = (payload / "data.sql").read_text()
-        for table in ("auth.users", "auth.identities", "public.profiles", "public.modules", "public.lessons"):
-            if not re.search(r"^COPY " + re.escape(table) + r"\s*\(", data, re.MULTILINE):
-                raise BackupError("Database export lacks a required account/content table")
+        validate_data_export(data)
         objects = payload / "objects"
         objects.mkdir()
         manifest = []

@@ -11,6 +11,20 @@ spec.loader.exec_module(backup)
 
 
 class BackupTests(unittest.TestCase):
+    def test_export_accepts_quoted_identifiers_but_requires_every_table(self):
+        tables = ("auth.users", "auth.identities", "public.profiles", "public.modules", "public.lessons")
+        for quoted in (True, False):
+            statements = []
+            for table in tables:
+                identifier = '.'.join(f'"{part}"' for part in table.split('.')) if quoted else table
+                statements.append(f'COPY {identifier} ("id") FROM stdin;\n\\.\n')
+            backup.validate_data_export(''.join(statements))
+            for index, table in enumerate(tables):
+                with self.assertRaisesRegex(backup.BackupError, table):
+                    backup.validate_data_export(''.join(statements[:index] + statements[index + 1:]))
+        with self.assertRaises(backup.BackupError):
+            backup.validate_data_export('-- COPY auth.users (id) FROM stdin;\n')
+
     def test_diagnostics_identify_stage_without_leaking_provider_details(self):
         from urllib.error import HTTPError
         for error, expected in (
