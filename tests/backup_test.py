@@ -11,6 +11,18 @@ spec.loader.exec_module(backup)
 
 
 class BackupTests(unittest.TestCase):
+    def test_inventory_requests_covers_only_and_never_attachment_files(self):
+        import io
+        storage = backup.Storage("fixture-key")
+        cover = {"name": "cover.jpg", "id": "fixture", "metadata": {"size": 12}}
+        with patch.object(storage.opener, "open", return_value=io.BytesIO(json.dumps([cover]).encode())) as opened:
+            inventory = storage.inventory()
+        self.assertEqual(opened.call_count, 1)
+        self.assertEqual(opened.call_args.args[0].full_url,
+                         backup.ORIGIN + "/storage/v1/object/list/module-covers")
+        self.assertEqual([(item["bucket"], item["path"]) for item in inventory],
+                         [("module-covers", "cover.jpg")])
+
     def test_export_accepts_quoted_identifiers_but_requires_every_table(self):
         tables = ("auth.users", "auth.identities", "public.profiles", "public.modules", "public.lessons")
         for quoted in (True, False):

@@ -17,7 +17,8 @@ from urllib.error import HTTPError
 
 PROJECT = "ozcjishpcyhoghqgpgau"
 ORIGIN = f"https://{PROJECT}.supabase.co"
-BUCKETS = ("lesson-attachments", "module-covers")
+# Lesson attachment bytes are backed up manually by the owner; DB records remain included.
+BUCKETS = ("module-covers",)
 ARCHIVE = re.compile(r"amp-learn-\d{8}T\d{6}Z-[0-9]+-[0-9]+\.tar\.gz\.gpg\Z")
 
 
@@ -209,7 +210,9 @@ def backup():
         shutil.copytree(Path(__file__).resolve().parents[2] / "supabase/migrations", payload / "migrations")
         (payload / "manifest.json").write_text(json.dumps({"project": PROJECT, "created_at": datetime.now(timezone.utc).isoformat(),
             "git_sha": os.environ.get("GITHUB_SHA"), "files": manifest,
-            "note": "Bunny videos and external provider settings are not included."}, ensure_ascii=False, indent=2))
+            "included_storage_buckets": list(BUCKETS),
+            "excluded_storage_buckets": ["lesson-attachments"],
+            "note": "Lesson attachment bytes are excluded and must be restored from the owner's separate copy. Database attachment records remain included. Bunny videos and external provider settings are not included."}, ensure_ascii=False, indent=2))
         checksums = {str(file.relative_to(payload)): digest(file) for file in payload.rglob("*") if file.is_file()}
         (payload / "checksums.json").write_text(json.dumps(checksums, indent=2))
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -240,6 +243,7 @@ def backup():
         step("Publish and verify on Google Drive", publish, archive, env, verification,
              os.environ.get("AMP_BACKUP_RETENTION_ENABLED") == "true")
         print(f"Verified encrypted backup: {len(manifest)} Storage files, {archive.stat().st_size} encrypted bytes.")
+        print("Includes database and module covers; lesson attachment files are excluded (manual backup required).")
         print("Keep the decryption passphrase in your password manager; verify recovery separately.")
 
 

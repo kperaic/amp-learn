@@ -2,10 +2,13 @@
 
 Status 2026-11-30: korisnik je odobrio objavu workflowa na main. Pristupi i ID mape su uneseni prema potvrdi korisnika; vlastiti Google OAuth klijent je prebačen u production. Lokalna Drive veza je potvrđena, ali cijeli export/prijenos i povrat još nisu testirani. Tjedni raspored i rotacija ostaju isključeni do prve provjere. Korisnik je odabrao tjedni raspored i zadnje dvije uspješne kopije. Nije potrebna pretplata na Supabase Pro. Potrošnja prijenosa, GitHub Actions minuta i Drive prostora ostaje pod limitima računa; ne pretpostavljati da je neograničeno besplatna.
 
+Korisnik je potvrdio uspješan prvi puni backup: 30 Storage datoteka, 190324257 šifriranih bajtova. Naknadno je zatražio izostavljanje datoteka privitaka lekcija; njih čuva ručno. Postojeća puna kopija ostaje netaknuta ovom izmjenom. Prije budućeg uključivanja rotacije odvojeno sačuvati tu punu kopiju ako treba trajno ostati dostupna, jer rotacija inače zadržava samo zadnje dvije kopije. Povrat još nije testiran.
+
 ## Što se kopira
 
 - Supabase CLI 3.0.0 izvozi roles.sql, schema.sql i data.sql službenim postupkom. Skripta odbija dump bez Auth users/identities i glavnih Learn tablica. Nije riječ samo o izvozu javnih REST tablica.
-- Bajtovi svih objekata iz `lesson-attachments` i `module-covers`, s inventarom originalnih putanja i SHA-256 provjerama. Lokalni numerički nazivi izbjegavaju pretvaranje putanja iz Storagea u lokalne putanje.
+- Bajtovi svih objekata samo iz `module-covers`, s inventarom originalnih putanja i SHA-256 provjerama. Lokalni numerički nazivi izbjegavaju pretvaranje putanja iz Storagea u lokalne putanje.
+- Datoteke iz `lesson-attachments` ne preuzimaju se i nisu uključene. Zapisi o njima ostaju u bazi; korisnik mora zasebno sačuvati datoteke i njihove originalne Storage putanje za oporavak.
 - Verzija koda i migracije; bez .env datoteka. Bunny videozapisi, SMTP/Bunny/Netlify postavke i tajne nisu dio kopije. Njih čuvati zasebno.
 - Ako se Storage inventar promijeni tijekom izvoza, backup se zaustavlja. DB podaci dolaze iz pg_dump snapshot-a; raspored nije jamstvo distribuirane transakcije između baze i Storagea. Ne pokretati velike izmjene/uploade tijekom prve provjere povrata.
 
@@ -44,7 +47,7 @@ Iz liste uzeti ID točno te mape kao GitHub variable. Ne objavljivati izlaz konf
 1. Dodati pristupe, odobriti objavu workflowa na `main` (raspored se izvršava na default grani; držati `main` kao default).
 2. U GitHub Actions ručno pokrenuti **AMP Learn weekly backup** na main. Dok je enabled=false, ručno pokretanje radi, raspored ne radi. Provjeriti zelenu izvršenu radnju i novu `.tar.gz.gpg` datoteku u Drive mapi. Log navodi broj datoteka i šifriranu veličinu, bez sadržaja i vjerodajnica.
 3. Preuzeti kopiju i na pouzdanom računalu pokrenuti `gpg --output backup.tar.gz --decrypt <ime-kopije.tar.gz.gpg>`. GPG pita lozinku. Raspakirati i provjeriti `checksums.json`. Ne uploadati dešifrirani paket na GitHub.
-4. U izoliranom testnom Supabase projektu pratiti službeni restore postupak za roles/schema/data i upravljane sheme; provjeriti Auth UUID-ove, profile, module, lekcije, dodjele i napredak. Prilagodbe Storage RLS-a sačuvane su i u migracijama, ali primijenjene migracije ne pokretati slijepo preko obnovljene sheme. Privitke vratiti kroz Storage API koristeći bucket/path iz manifest.json, a ne SQL upisima u storage.objects. Provjeriti stvarno preuzimanje obnovljenog privitka i prijavu testnog računa. Ne testirati restore preko produkcijske baze.
+4. U izoliranom testnom Supabase projektu pratiti službeni restore postupak za roles/schema/data i upravljane sheme; provjeriti Auth UUID-ove, profile, module, lekcije, dodjele i napredak. Prilagodbe Storage RLS-a sačuvane su i u migracijama, ali primijenjene migracije ne pokretati slijepo preko obnovljene sheme. Naslovne slike vratiti kroz Storage API koristeći bucket/path iz manifest.json. Privitke vratiti iz korisnikove zasebne kopije na originalne putanje iz baze, a ne SQL upisima u storage.objects. Provjeriti stvarno preuzimanje obnovljenog privitka i prijavu testnog računa. Ne testirati restore preko produkcijske baze.
 5. Tek nakon uspješne provjere povrata postaviti obje varijable na `true`. Time se uključuje nedjeljni raspored i rotacija na dvije kopije. Nije potreban novi deploy aplikacije za promjenu tih varijabli.
 6. Uključiti GitHub Actions obavijesti o neuspjehu i povremeno provjeriti datum zadnje kopije. Raspored može kasniti ili biti propušten; nema garancije točno sedam dana između kopija.
 
