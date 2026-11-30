@@ -11,6 +11,20 @@ spec.loader.exec_module(backup)
 
 
 class BackupTests(unittest.TestCase):
+    def test_diagnostics_identify_stage_without_leaking_provider_details(self):
+        from urllib.error import HTTPError
+        for error, expected in (
+            (HTTPError("https://secret.example/token", 401, "private secret", {}, None), "HTTP 401"),
+            (ValueError("private secret"), "ValueError"),
+        ):
+            def fail():
+                raise error
+            with self.assertRaises(backup.BackupError) as caught:
+                backup.step("List Supabase Storage files", fail)
+            self.assertIn("List Supabase Storage files", str(caught.exception))
+            self.assertIn(expected, str(caught.exception))
+            self.assertNotIn("secret", str(caught.exception).replace("secrets", ""))
+
     def test_retention_only_matches_this_apps_completed_archives(self):
         names = [f"amp-learn-202611{day:02d}T031700Z-1-1.tar.gz.gpg" for day in [1, 8, 15]]
         extra = ["personal.zip", names[0] + ".partial", "amp-client-portal-20261101.tar.gz.gpg"]
@@ -73,6 +87,11 @@ class BackupTests(unittest.TestCase):
             backup.os.environ["AMP_BACKUP_DRIVE_TOKEN"] = '{}'
             with self.assertRaises(backup.BackupError):
                 backup.settings()
+            for invalid in ('not-json-private-token', '[]', 'null'):
+                backup.os.environ["AMP_BACKUP_DRIVE_TOKEN"] = invalid
+                with self.assertRaises(backup.BackupError) as caught:
+                    backup.settings()
+                self.assertNotIn(invalid, str(caught.exception))
 
 
 if __name__ == "__main__":

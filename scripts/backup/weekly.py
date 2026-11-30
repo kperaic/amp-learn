@@ -13,6 +13,7 @@ import tempfile
 from datetime import datetime, timezone
 from urllib.parse import quote, urlparse, parse_qsl, urlencode
 from urllib.request import Request, build_opener, HTTPRedirectHandler
+from urllib.error import HTTPError
 
 PROJECT = "ozcjishpcyhoghqgpgau"
 ORIGIN = f"https://{PROJECT}.supabase.co"
@@ -22,6 +23,19 @@ ARCHIVE = re.compile(r"amp-learn-\d{8}T\d{6}Z-[0-9]+-[0-9]+\.tar\.gz\.gpg\Z")
 
 class BackupError(Exception):
     pass
+
+
+def step(label, action, *args):
+    # Labels are fixed strings, never provider messages, URLs or configuration values.
+    print(f"Backup step: {label}", flush=True)
+    try:
+        return action(*args)
+    except BackupError:
+        raise
+    except HTTPError as error:
+        raise BackupError(f"{label}: HTTP {error.code}; check service credentials and permissions") from None
+    except Exception as error:
+        raise BackupError(f"{label}: {type(error).__name__}; provider details withheld to protect secrets") from None
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -63,7 +77,12 @@ def settings():
         raise BackupError("Use a randomly generated encryption passphrase of at least 32 characters")
     if not re.fullmatch(r"[A-Za-z0-9_-]+", values["DRIVE_FOLDER_ID"]):
         raise BackupError("Invalid dedicated Drive folder ID")
-    token = json.loads(values["DRIVE_TOKEN"])
+    try:
+        token = json.loads(values["DRIVE_TOKEN"])
+    except (ValueError, TypeError):
+        raise BackupError("AMP_BACKUP_DRIVE_TOKEN must contain the complete rclone token JSON") from None
+    if not isinstance(token, dict):
+        raise BackupError("AMP_BACKUP_DRIVE_TOKEN must be a JSON object")
     if not token.get("refresh_token"):
         raise BackupError("Drive OAuth refresh token is required")
     return values
@@ -148,7 +167,7 @@ def publish(archive, env, verify_dir, retention):
 
 def backup():
     os.umask(0o077)
-    config = settings()
+    config = step("Validate configuration", settings)
     for tool in ("npx", "docker", "rclone", "gpg"):
         if not shutil.which(tool):
             raise BackupError(f"Missing backup utility: {tool}")
@@ -157,11 +176,11 @@ def backup():
         payload = root / "payload"
         payload.mkdir()
         storage = Storage(config["STORAGE_KEY"])
-        before = storage.inventory()
+        before = step("List Supabase Storage files", storage.inventory)
         cli = ["npx", "--yes", "supabase@3.0.0", "db", "dump", "--remote=" + config["DB_URL"]]
         for filename, flags in (("roles.sql", ["--role-only"]), ("schema.sql", []),
                                 ("data.sql", ["--data-only", "--use-copy", "-x", "storage.buckets_vectors", "-x", "storage.vector_indexes"])):
-            command([*cli, *flags, "-f", str(payload / filename)])
+            step(f"Export {filename}", command, [*cli, *flags, "-f", str(payload / filename)])
             if (payload / filename).stat().st_size == 0:
                 raise BackupError("Empty database export")
         # Prevent accidentally accepting a public-only export without account identities.
@@ -175,10 +194,10 @@ def backup():
         for index, item in enumerate(before):
             relative = f"objects/{index:08d}"
             destination = payload / relative
-            storage.download(item, destination)
+            step("Download Supabase Storage file", storage.download, item, destination)
             manifest.append({**item, "local_file": relative, "bytes": destination.stat().st_size,
                              "sha256": digest(destination)})
-        if before != storage.inventory():
+        if before != step("Recheck Supabase Storage inventory", storage.inventory):
             raise BackupError("Storage changed during backup; retry when uploads/deletions have finished")
         shutil.copytree(Path(__file__).resolve().parents[2] / "supabase/migrations", payload / "migrations")
         (payload / "manifest.json").write_text(json.dumps({"project": PROJECT, "created_at": datetime.now(timezone.utc).isoformat(),
@@ -190,6 +209,7 @@ def backup():
         name = f"amp-learn-{stamp}-{os.environ.get('GITHUB_RUN_ID', '0')}-{os.environ.get('GITHUB_RUN_ATTEMPT', '1')}.tar.gz.gpg"
         archive = root / name
         plain = root / "backup.tar.gz"
+        print("Backup step: Package and encrypt archive", flush=True)
         with tarfile.open(plain, "w:gz") as bundle:
             bundle.add(payload, arcname="amp-learn")
         gpg = ["gpg", "--homedir", str(root / "gnupg"), "--batch", "--yes", "--pinentry-mode", "loopback", "--passphrase-fd", "0"]
@@ -210,7 +230,8 @@ def backup():
                 env["RCLONE_CONFIG_DRIVE_" + field] = value
         verification = root / "remote-check"
         verification.mkdir()
-        publish(archive, env, verification, os.environ.get("AMP_BACKUP_RETENTION_ENABLED") == "true")
+        step("Publish and verify on Google Drive", publish, archive, env, verification,
+             os.environ.get("AMP_BACKUP_RETENTION_ENABLED") == "true")
         print(f"Verified encrypted backup: {len(manifest)} Storage files, {archive.stat().st_size} encrypted bytes.")
         print("Keep the decryption passphrase in your password manager; verify recovery separately.")
 
@@ -221,7 +242,7 @@ if __name__ == "__main__":
     except BackupError as error:
         print(f"Backup stopped: {error}", flush=True)
         raise SystemExit(1)
-    except Exception:
+    except Exception as error:
         # Deliberately omit provider responses/tracebacks containing secrets or object names.
-        print("Backup stopped unexpectedly; previous completed backups were not replaced.", flush=True)
+        print(f"Backup stopped unexpectedly ({type(error).__name__}); previous completed backups were not replaced.", flush=True)
         raise SystemExit(1)
