@@ -1,0 +1,36 @@
+name: AMP Learn weekly backup
+on:
+  workflow_dispatch:
+  schedule:
+    # Sunday 03:17 UTC: 04:17 Zagreb in winter, 05:17 in summer.
+    - cron: '17 3 * * 0'
+permissions:
+  contents: read
+concurrency:
+  group: amp-learn-backup
+  cancel-in-progress: false
+jobs:
+  backup:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.AMP_BACKUP_ENABLED == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install backup utilities
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends rclone gnupg
+      - name: Export, encrypt and verify on Drive
+        env:
+          AMP_BACKUP_DB_URL: ${{ secrets.AMP_BACKUP_DB_URL }}
+          AMP_BACKUP_STORAGE_KEY: ${{ secrets.AMP_BACKUP_STORAGE_KEY }}
+          AMP_BACKUP_PASSPHRASE: ${{ secrets.AMP_BACKUP_PASSPHRASE }}
+          AMP_BACKUP_DRIVE_TOKEN: ${{ secrets.AMP_BACKUP_DRIVE_TOKEN }}
+          AMP_BACKUP_DRIVE_CLIENT_ID: ${{ secrets.AMP_BACKUP_DRIVE_CLIENT_ID }}
+          AMP_BACKUP_DRIVE_CLIENT_SECRET: ${{ secrets.AMP_BACKUP_DRIVE_CLIENT_SECRET }}
+          AMP_BACKUP_DRIVE_FOLDER_ID: ${{ vars.AMP_BACKUP_DRIVE_FOLDER_ID }}
+          AMP_BACKUP_RETENTION_ENABLED: ${{ vars.AMP_BACKUP_RETENTION_ENABLED }}
+        run: python3 scripts/backup/weekly.py
+      # No upload-artifact: decrypted account data never becomes a GitHub artifact.

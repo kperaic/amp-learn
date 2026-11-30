@@ -2,7 +2,11 @@
 
 Reviewed 2026-11-25. Target: AMP Learn Supabase project `ozcjishpcyhoghqgpgau`, Bunny library `820051`. Never use AMP Client Portal credentials or restore into its project. This is a runbook, not evidence that a backup or restore has been performed.
 
-## What is currently available
+## Update 2026-11-30
+
+User confirmed Supabase Free and selected weekly encrypted backups to Google Drive, retaining two verified copies. Automation is prepared but not enabled; see [setup and activation](WEEKLY_BACKUP.md). The source is now committed and pushed to the private `kperaic/amp-learn` repository; historical pre-deployment notes below are not current Git status. Live export/restore and backup credentials still need setup.
+
+## Original audit: what was available on 2026-11-25
 
 The repository is on local `staging`, with no commits and no remote. Git therefore provides **no recoverable source checkpoint yet**. External machine backups were not inspected. The project documentation targets Supabase Free; the live billing plan and backup dashboard were not accessible during this audit.
 

@@ -6,3 +6,9 @@ node_modules/
 .DS_Store
 playwright-report/
 test-results/
+
+# Backup exports and local backup credentials must never be committed.
+/backups/
+/rclone.conf
+*.tar.gz.gpg
+__pycache__/
