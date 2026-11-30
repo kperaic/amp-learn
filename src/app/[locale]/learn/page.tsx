@@ -1,3 +1,4 @@
+import { ModuleDescription } from "@/components/learn/module-description";
 import Link from "next/link";
 import { requireProfile } from "@/lib/auth";
 import { localeOf, messages } from "@/lib/i18n";
@@ -75,7 +76,7 @@ export default async function Page({
                   </Link>
                 </h2>
                 {item.description && (
-                  <p className="module-excerpt muted">{item.description}</p>
+                  <ModuleDescription text={item.description} locale={locale} />
                 )}
                 <LearningProgress locale={locale} {...p} />
                 <Link

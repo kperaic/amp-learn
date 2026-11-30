@@ -1,4 +1,6 @@
 export default {
+  showMore: "Show more",
+  showLess: "Show less",
   deleteLesson: "Delete lesson",
   deleteLessonHelp: "Permanently deletes this lesson, its attachments and student progress for this lesson. Other lessons are preserved. The video remains in the Bunny library. This cannot be undone.",
   lessonDeleteFailed: "Lesson deletion failed. Refresh the page and check that the typed title matches the saved lesson title.",

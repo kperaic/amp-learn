@@ -1,4 +1,6 @@
 export default {
+  showMore: "Prikaži više",
+  showLess: "Prikaži manje",
   deleteLesson: "Obriši lekciju",
   deleteLessonHelp: "Trajno se brišu ova lekcija, njezini privici i napredak polaznika za ovu lekciju. Ostale lekcije ostaju sačuvane. Videozapis ostaje u Bunny biblioteci. Ova radnja nije povratna.",
   lessonDeleteFailed: "Brisanje lekcije nije uspjelo. Osvježite stranicu i provjerite da upisani naziv odgovara spremljenom nazivu lekcije.",
