@@ -215,13 +215,9 @@ export function Attachments({
         </div>
       )}
       <Feedback locale={locale} code={code} />
-      {download && (
-        <p>
-          <a href={download} target="_blank" rel="noopener noreferrer">
-            {t.download}
-          </a>
-        </p>
-      )}
+      {/* The signed response uses Content-Disposition: attachment. A separate
+          browsing context starts the download without leaving a dirty editor. */}
+      {download && <iframe src={download} title={t.download} hidden />}
       <div className="ordered-list">
         {attachments.map((a) => (
           <div className="list-row" key={a.id}>
